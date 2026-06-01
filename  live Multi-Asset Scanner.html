@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Matrix Scanner - Multi-Asset Mode</title>
+    <style>
+        :root { --bg-dark: #090d16; --bg-card: #111827; --border: #1f2937; --text-main: #f9fafb; --text-muted: #9ca3af; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background-color: var(--bg-dark); color: var(--text-main); margin: 0; padding: 10px; text-align: center; }
+        .container { max-width: 440px; margin: 0 auto; }
+        h1 { font-size: 1.2rem; margin: 5px 0 2px 0; font-weight: 700; color: #fff; }
+        p { font-size: 0.7rem; color: var(--text-muted); margin: 0 0 10px 0; }
+        #networkStatus { padding: 8px; font-size: 0.75rem; font-weight: bold; border-radius: 6px; margin-bottom: 10px; background-color: #1e293b; }
+        #actionBtn { width: 100%; padding: 14px; background: linear-gradient(135deg, #16a34a, #15803d); color: white; border: none; border-radius: 6px; font-size: 1rem; font-weight: bold; margin-bottom: 10px; cursor: pointer; }
+        select { width: 100%; padding: 10px; background-color: var(--bg-card); color: white; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; margin-bottom: 10px; font-weight: bold; }
+        .price-card { background-color: var(--bg-card); border: 1px solid var(--border); padding: 10px; border-radius: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .price-info { text-align: left; }
+        .price-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
+        #spotPrice { font-size: 1.3rem; font-weight: 800; font-family: monospace; color: #e2e8f0; }
+        .digit-badge-box { background-color: #1f2937; padding: 4px 12px; border-radius: 4px; border: 1px solid var(--border); }
+        #lastDigitBadge { font-size: 1.4rem; font-weight: 900; color: #38bdf8; font-family: monospace; }
+        .deriv-stats-panel { background-color: var(--bg-card); border: 1px solid var(--border); padding: 15px 10px 10px 10px; border-radius: 8px; margin-bottom: 10px; }
+        .stats-chart { display: flex; justify-content: space-between; align-items: flex-end; height: 110px; margin-top: 10px; }
+        .stat-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 9%; height: 100%; }
+        .stat-bar-bg { width: 100%; height: 70px; background-color: #1f2937; border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; margin-bottom: 4px; }
+        .stat-bar-fill { width: 100%; background-color: #64748b; height: 0%; transition: height 0.2s ease-out; }
+        .stat-pct { font-size: 0.55rem; color: var(--text-muted); margin-bottom: 2px; font-weight: bold; }
+        .stat-digit { font-size: 0.85rem; font-weight: bold; color: white; }
+        .stat-col.active .stat-digit { color: #38bdf8; transform: scale(1.3); }
+        .metrics-panel { background-color: var(--bg-card); border: 1px solid var(--border); padding: 10px; border-radius: 8px; margin-bottom: 10px; }
+        .bar-group { margin-bottom: 6px; }
+        .bar-track { height: 8px; background-color: #374151; border-radius: 4px; overflow: hidden; display: flex; }
+        .fill-left { height: 100%; transition: width 0.2s ease; }
+        .bar-label { display: flex; justify-content: space-between; font-size: 0.7rem; font-weight: bold; margin-bottom: 2px; }
+        .signal-box { background-color: #1e293b; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+        #signalAction { font-size: 1.1rem; font-weight: 800; }
+        .streak-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+        .streak-card { background-color: var(--bg-card); border: 1px solid var(--border); padding: 6px 2px; border-radius: 6px; }
+        .card-name { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; font-weight: bold; }
+        .card-num { font-size: 1.2rem; font-weight: 800; margin-top: 1px; color: white; }
+        #debugConsole { height: 90px; overflow-y: auto; font-family: monospace; font-size: 0.7rem; color: #38bdf8; background: #000000; padding: 6px; border-radius: 4px; text-align: left; border: 1px solid #1e293b; }
+        #historyGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin-bottom: 15px; background: #111827; padding: 8px; border-radius: 6px; }
+        .hist-cell { background: #1f2937; padding: 10px 0; border-radius: 4px; font-weight: 900; font-size: 1.1rem; text-shadow: 0 0 10px currentColor; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Live Multi-Asset Scanner</h1>
+    <p>Background Synchronization Active</p>
+    <button id="actionBtn">▶ INITIALIZE ALL ASSETS</button>
+    <div id="networkStatus">STANDBY: READY TO SYNC</div>
+    
+    <select id="assetSelector">
+        <option value="1HZ100V">Volatility 100 (1s) Index</option>
+        <option value="1HZ75V">Volatility 75 (1s) Index</option>
+        <option value="1HZ50V">Volatility 50 (1s) Index</option>
+        <option value="1HZ25V">Volatility 25 (1s) Index</option>
+        <option value="1HZ10V">Volatility 10 (1s) Index</option>
+        <option value="R_100">Volatility 100 Index</option>
+        <option value="R_75">Volatility 75 Index</option>
+        <option value="R_50">Volatility 50 Index</option>
+        <option value="R_25">Volatility 25 Index</option>
+        <option value="R_10">Volatility 10 Index</option>
+    </select>
+    
+    <select id="statsInterval">
+        <option value="25">Stats: Rolling 25 Ticks</option>
+        <option value="50">Stats: Rolling 50 Ticks</option>
+        <option value="100" selected>Stats: Rolling 100 Ticks</option>
+        <option value="250">Stats: Rolling 250 Ticks</option>
+        <option value="500">Stats: Rolling 500 Ticks</option>
+        <option value="750">Stats: Rolling 750 Ticks</option>
+        <option value="1000">Stats: Rolling 1000 Ticks</option>
+    </select>
+
+    <div class="price-card">
+        <div class="price-info"><div class="price-label">Live Market Quote</div><div id="spotPrice">— — — —</div></div>
+        <div class="digit-badge-box"><div class="price-label" style="text-align:center;">Last Digit</div><div id="lastDigitBadge">—</div></div>
+    </div>
+    
+    <div class="deriv-stats-panel"><div id="statsTitle" class="price-label" style="text-align:left;">Digit Stats (Rolling 100 Ticks)</div><div class="stats-chart" id="circlesWrapper"></div></div>
+    
+    <div class="metrics-panel">
+        <div class="bar-group"><div class="bar-label"><span id="underLabel">Under 5 (0-4): <span id="underPct">50%</span></span><span id="overLabel">Over 4 (5-9): <span id="overPct">50%</span></span></div><div class="bar-track"><div id="underBar" class="fill-left" style="width: 50%; background-color: #38bdf8;"></div></div></div>
+        <div class="bar-group" style="margin-top: 6px;"><div class="bar-label"><span id="evenLabel">Even Digits: <span id="evenPct">50%</span></span><span id="oddLabel">Odd Digits: <span id="oddPct">50%</span></span></div><div class="bar-track"><div id="evenBar" class="fill-left" style="width: 50%; background-color: #38bdf8;"></div></div></div>
+    </div>
+
+    <div class="price-label" style="text-align:left; margin-bottom:5px;">Recent History (8x2 Grid)</div>
+    <div id="historyGrid"></div>
+
+    <div class="metrics-panel">
+        <div class="bar-group">
+            <div class="bar-label"><span>Under 7 (0-6): <span id="under7Pct">50%</span></span></div>
+            <div class="bar-track"><div id="under7Bar" class="fill-left" style="width: 50%; background-color: #f59e0b;"></div></div>
+        </div>
+        <div class="bar-group" style="margin-top: 8px;">
+            <div class="bar-label"><span>Over 2 (3-9): <span id="over2Pct">50%</span></span></div>
+            <div class="bar-track"><div id="over2Bar" class="fill-left" style="width: 50%; background-color: #ec4899;"></div></div>
+        </div>
+        <div class="bar-group" style="margin-top: 8px; margin-bottom:0;"><div class="bar-label" style="justify-content: center;"><span style="color: #eab308; font-size: 0.75rem;">TOTAL COUNTER: <span id="digitCountLabel">0</span></span></div></div>
+    </div>
+    <div id="signalBox" class="signal-box"><div id="signalAction">🔍 SCANNING ALL ASSETS</div></div>
+    <div class="streak-grid">
+        <div class="streak-card"><div class="card-name">Under 5</div><div id="uStreak" class="card-num">0</div></div>
+        <div class="streak-card"><div class="card-name">Over 4</div><div id="oStreak" class="card-num">0</div></div>
+        <div class="streak-card"><div class="card-name">Even</div><div id="eStreak" class="card-num">0</div></div>
+        <div class="streak-card"><div class="card-name">Odd</div><div id="odStreak" class="card-num">0</div></div>
+    </div>
+    <div id="debugConsole">System initialized...</div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var vault = {}; 
+    var maxTicks = 100;
+    var ws = null;
+
+    function getVault(symbol) {
+        if (!vault[symbol]) {
+            vault[symbol] = { buffer: [], recent: [], streakUnder: 0, streakOver: 0, streakEven: 0, streakOdd: 0, totalTicks: 0, lastQuote: "— — — —", lastDigit: "—" };
+        }
+        return vault[symbol];
+    }
+
+    function initGrid() {
+        var grid = document.getElementById('historyGrid');
+        grid.innerHTML = "";
+        for(var i=0; i<16; i++) { grid.innerHTML += '<div class="hist-cell" id="cell-'+i+'">-</div>'; }
+    }
+    initGrid();
+
+    document.getElementById('statsInterval').onchange = function() {
+        maxTicks = parseInt(this.value);
+        document.getElementById('statsTitle').innerText = "Digit Stats (Rolling " + maxTicks + " Ticks)";
+        var activeSymbol = document.getElementById('assetSelector').value;
+        if(vault[activeSymbol]) updateDisplay(activeSymbol);
+    };
+
+    function buildDerivChart() {
+        var wrapper = document.getElementById('circlesWrapper');
+        wrapper.innerHTML = "";
+        for (var i = 0; i <= 9; i++) {
+            wrapper.innerHTML += '<div class="stat-col" id="statCol-'+i+'"><div class="stat-pct" id="statPct-'+i+'">0%</div><div class="stat-bar-bg"><div class="stat-bar-fill" id="statFill-'+i+'"></div></div><div class="stat-digit" id="statDigit-'+i+'">'+i+'</div></div>';
+        }
+    }
+    buildDerivChart();
+
+    function initStream() {
+        if(ws) { ws.close(); }
+        ws = new WebSocket('wss://ws.derivws.com/websockets/v3?app_id=1089');
+        ws.onopen = function() { 
+            document.getElementById('networkStatus').innerText = "🟢 SYNCING ALL ASSETS...";
+            var options = document.getElementById('assetSelector').options;
+            for(var i=0; i<options.length; i++) ws.send(JSON.stringify({ ticks: options[i].value, subscribe: 1 }));
+        };
+        ws.onmessage = function(e) {
+            var p = JSON.parse(e.data);
+            if(p.tick) processTick(parseInt(p.tick.quote.toFixed(p.tick.pip_size||2).slice(-1)), p.tick.quote.toFixed(p.tick.pip_size||2), p.tick.symbol);
+        };
+        ws.onclose = function() { document.getElementById('networkStatus').innerText = "🛑 STREAM DISCONNECTED"; };
+    }
+
+    document.getElementById('actionBtn').onclick = initStream;
+    document.getElementById('assetSelector').onchange = function() { refreshUI(this.value); };
+
+    function refreshUI(symbol) {
+        var s = getVault(symbol);
+        document.getElementById('statsTitle').innerText = "Digit Stats (Rolling " + maxTicks + " Ticks) - " + symbol;
+        
+        document.getElementById('spotPrice').innerText = s.lastQuote;
+        document.getElementById('lastDigitBadge').innerText = s.lastDigit;
+
+        for(var i=0; i<16; i++) {
+            var cell = document.getElementById('cell-'+i);
+            var idx = s.recent.length - 1 - i;
+            if(idx >= 0) {
+                var r = s.recent[idx];
+                cell.innerText = r.val;
+                cell.style.color = r.even ? "#e879f9" : "#fb923c";
+            } else {
+                cell.innerText = "-";
+                cell.style.color = "#4b5563";
+            }
+        }
+        updateDisplay(symbol);
+    }
+
+    function updateDisplay(symbol) {
+        var s = getVault(symbol);
+        document.getElementById('uStreak').innerText = s.streakUnder;
+        document.getElementById('oStreak').innerText = s.streakOver;
+        document.getElementById('eStreak').innerText = s.streakEven;
+        document.getElementById('odStreak').innerText = s.streakOdd;
+        document.getElementById('digitCountLabel').innerText = s.totalTicks;
+
+        var displayBuffer = s.buffer.slice(-maxTicks);
+        var sampleSize = displayBuffer.length;
+        if(sampleSize === 0) return;
+
+        var counts = [0,0,0,0,0,0,0,0,0,0];
+        displayBuffer.forEach(function(v){ counts[v]++; });
+        var sorted = counts.map((c, i) => ({c, i})).sort((a,b) => b.c - a.c);
+
+        for(var i=0; i<=9; i++) {
+            var fill = document.getElementById('statFill-'+i);
+            var pct = document.getElementById('statPct-'+i);
+            fill.style.height = (counts[i]/sampleSize * 100) + "%";
+            pct.innerText = Math.round(counts[i]/sampleSize*100) + "%";
+            
+            if (i === sorted[0].i || i === sorted[1].i) fill.style.backgroundColor = "#10b981";
+            else if (i === sorted[8].i || i === sorted[9].i) fill.style.backgroundColor = "#ef4444";
+            else fill.style.backgroundColor = "#64748b";
+        }
+        
+        var under = displayBuffer.filter(d => d < 5).length;
+        var even = displayBuffer.filter(d => d % 2 === 0).length;
+        
+        // Corrected logic per instructions: Under 7 (0-6) and Over 2 (3-9)
+        var under7 = displayBuffer.filter(d => d <= 6).length;
+        var over2 = displayBuffer.filter(d => d >= 3).length;
+        
+        document.getElementById('underPct').innerText = Math.round(under/sampleSize*100) + "%";
+        document.getElementById('overPct').innerText = Math.round((sampleSize-under)/sampleSize*100) + "%";
+        document.getElementById('underBar').style.width = (under/sampleSize*100) + "%";
+        document.getElementById('evenPct').innerText = Math.round(even/sampleSize*100) + "%";
+        document.getElementById('oddPct').innerText = Math.round((sampleSize-even)/sampleSize*100) + "%";
+        document.getElementById('evenBar').style.width = (even/sampleSize*100) + "%";
+        
+        document.getElementById('under7Pct').innerText = Math.round(under7/sampleSize*100) + "%";
+        document.getElementById('over2Pct').innerText = Math.round(over2/sampleSize*100) + "%";
+        document.getElementById('under7Bar').style.width = (under7/sampleSize*100) + "%";
+        document.getElementById('over2Bar').style.width = (over2/sampleSize*100) + "%";
+    }
+
+    function processTick(digit, quote, symbol) {
+        var s = getVault(symbol);
+        s.lastQuote = quote;
+        s.lastDigit = digit;
+        
+        s.buffer.push(digit);
+        s.recent.push({val: digit, even: (digit % 2 === 0)});
+        if(s.recent.length > 16) s.recent.shift();
+        s.totalTicks++;
+
+        if(digit < 5) { s.streakUnder++; s.streakOver = 0; } else { s.streakOver++; s.streakUnder = 0; }
+        if(digit % 2 === 0) { s.streakEven++; s.streakOdd = 0; } else { s.streakOdd++; s.streakEven = 0; }
+        
+        var activeSymbol = document.getElementById('assetSelector').value;
+        if(symbol === activeSymbol) {
+            document.getElementById('spotPrice').innerText = quote;
+            document.getElementById('lastDigitBadge').innerText = digit;
+            for(var i=0; i<16; i++) {
+                var cell = document.getElementById('cell-'+i);
+                var idx = s.recent.length - 1 - i;
+                if(idx >= 0) {
+                    var r = s.recent[idx];
+                    cell.innerText = r.val;
+                    cell.style.color = r.even ? "#e879f9" : "#fb923c";
+                }
+            }
+            for(var i=0; i<=9; i++) {
+                var col = document.getElementById('statCol-'+i);
+                col.className = (i === digit) ? "stat-col active" : "stat-col";
+            }
+            updateDisplay(symbol);
+        }
+    }
+});
+</script>
+</body>
+</html>
